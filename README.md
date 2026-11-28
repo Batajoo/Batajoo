@@ -19,7 +19,7 @@
 ### Projects
 
 <p>
-<a href="https://github.com/Batajoo/youtube-backend-clone"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/project-1-dark.svg"><img src="assets/project-1-light.svg" width="49%" alt="youtube-backend-clone: "></picture></a>
+<a href="https://github.com/Batajoo/youtube-backend-clone"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/project-1-dark.svg"><img src="assets/project-1-light.svg" width="840" alt="youtube-backend-clone"></picture></a>
 </p>
 
 ### Problem solving

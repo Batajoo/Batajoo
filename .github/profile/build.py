@@ -10,7 +10,7 @@ Run by .github/workflows/profile.yml once a day. To try it locally:
 
 Everything you might want to edit is in CONFIG below.
 """
-import base64, datetime as dt, io, json, math, os, random, sys, urllib.request
+import base64, datetime as dt, io, json, math, os, random, re, sys, urllib.request
 from html import escape
 from pathlib import Path
 
@@ -35,6 +35,8 @@ CONFIG = {
         ("Frontend", ["React", "Redux", "HTML", "CSS"]),
         ("Also", ["Java", "Git"]),
     ],
+    # Left out of the languages card: notebook outputs count as code and swamp everything else.
+    "ignore_languages": ["Jupyter Notebook"],
     # Where the interactive contribution chart is published (GitHub Pages).
     "site_url": "https://batajoo.github.io/Batajoo/",
     # The first link is drawn as the solid button.
@@ -49,6 +51,7 @@ CONFIG = {
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / "assets"
 FONTS = Path(__file__).resolve().parent / "fonts"
+ICONS = Path(__file__).resolve().parent / "icons"
 W = 840
 GRID, MAJOR = 12, 60   # graph-paper spacing, in px
 
@@ -56,11 +59,11 @@ THEMES = {
     # Navy blueprint with a gold marker, as on the site's dark theme.
     "dark": dict(paper="#0B3254", cell="#0E3A60", minor="#13416A", major="#1F5180",
                  frame="#C6D4E3", rule="#2A5B86", text="#EEF3FA", sub="#C9D6E6",
-                 muted="#8FA9C4", accent="#E9C15D", cross="#5F86AD"),
+                 muted="#8FA9C4", accent="#E9C15D", cross="#5F86AD", tile="#EEF3FA"),
     # Sage graph paper with a blue marker, as on the site's light theme.
     "light": dict(paper="#EDF2EA", cell="#FFFFFF", minor="#DAE5D6", major="#BFD3BA",
                   frame="#16201B", rule="#C9D8C5", text="#141F1A", sub="#2C3A33",
-                  muted="#66736B", accent="#1747B3", cross="#8FA78A"),
+                  muted="#66736B", accent="#1747B3", cross="#8FA78A", tile="#FFFFFF"),
 }
 
 # ---------------------------------------------------------------- type tools
@@ -106,7 +109,7 @@ def _font_face(role, chars):
 
 def svg(width, height, title, body, css=""):
     used = {r for r in ROLES if f'font-family="A{r}"' in body}
-    chars = "".join(sorted(set(body + title)))
+    chars = "".join(sorted(set(re.sub(r'href="data:[^"]*"', "", body) + title)))
     faces = "".join(_font_face(r, chars) for r in sorted(used))
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
             f'viewBox="0 0 {width} {height}" role="img" aria-labelledby="t">'
@@ -137,6 +140,20 @@ def paper(w, h, c, grid=True, uid="g"):
 
 def ring(x, y, c, r=6):
     return f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r}" fill="none" stroke="{c["accent"]}" stroke-width="1.5"/>'
+
+
+# Real logos, from the CC0 "logos" set (Gil Barbara) and Simple Icons; see icons/icons-credits.json.
+LOGOS = {"Node.js": "nodejs", "MongoDB": "mongodb", "JavaScript": "javascript", "TypeScript": "typescript",
+         "Python": "python", "PyTorch": "pytorch", "TensorFlow": "tensorflow", "React": "react", "Redux": "redux",
+         "HTML": "html-5", "CSS": "css", "Java": "java", "Git": "git-icon", "LinkedIn": "linkedin", "LeetCode": "leetcode"}
+
+
+def logo(name, x, y, size):
+    f = ICONS / f"{LOGOS.get(name, '')}.svg"
+    if name not in LOGOS or not f.exists():
+        return ""
+    return (f'<image x="{x:.1f}" y="{y:.1f}" width="{size}" height="{size}" '
+            f'href="data:image/svg+xml;base64,{base64.b64encode(f.read_bytes()).decode()}"/>')
 
 
 def write(name, make):
@@ -207,6 +224,7 @@ def fetch(token):
     repos = [r for r in u["repositories"]["nodes"] if r["name"].lower() != CONFIG["login"].lower()]
     for r in repos:
         for e in r["languages"]["edges"]:
+            if e["node"]["name"] in CONFIG.get("ignore_languages", []): continue
             langs[e["node"]["name"]] = langs.get(e["node"]["name"], 0) + e["size"]
     pinned = [{"name": p["name"], "description": p.get("description") or "", "url": p["url"],
                "stars": p["stargazerCount"], "language": (p.get("primaryLanguage") or {}).get("name")}
@@ -318,8 +336,8 @@ def card_header(c):
     H, cx, cy = 432, 444, 252
     l1, l2 = CONFIG["name"]
     body = paper(W, H, c, uid="h")
-    body += (f'<line x1="{cx + .5}" y1="0" x2="{cx + .5}" y2="{H}" stroke="{c["cross"]}"/>'
-             f'<line x1="0" y1="{cy + .5}" x2="{W}" y2="{cy + .5}" stroke="{c["cross"]}"/>')
+    body += (f'<line class="xv" x1="{cx + .5}" y1="0" x2="{cx + .5}" y2="{H}" stroke="{c["cross"]}"/>'
+             f'<line class="xh" x1="0" y1="{cy + .5}" x2="{W}" y2="{cy + .5}" stroke="{c["cross"]}"/>')
     body += T(52, 128, l1, 104, c["text"], "D", extra='letter-spacing="-2"')
     body += T(52, 226, l2, 104, c["text"], "D", extra='letter-spacing="-2"')
     body += f'<g class="ring">{ring(cx + .5, cy + .5, c)}</g>'
@@ -329,9 +347,12 @@ def card_header(c):
     tw = 330
     tsvg, th = table(W - tw, 0, tw, facts, c, accent_last=True)
     body += f'<g transform="translate(0 {H - th})">{tsvg}</g>'
-    css = (".ring{transform-origin:%.1fpx %.1fpx;animation:pulse 2.4s ease-out .4s 2}"
+    css = (".ring,.xv,.xh{transform-origin:%.1fpx %.1fpx}"
+           ".xv{animation:ys 1s cubic-bezier(.6,0,.2,1) both}.xh{animation:xs 1s cubic-bezier(.6,0,.2,1) both}"
+           "@keyframes xs{from{transform:scaleX(0)}}@keyframes ys{from{transform:scaleY(0)}}"
+           ".ring{animation:pulse 2.4s ease-out .9s 2}"
            "@keyframes pulse{40%%{transform:scale(1.9);opacity:.4}100%%{transform:scale(1);opacity:1}}"
-           "@media (prefers-reduced-motion:reduce){.ring{animation:none}}") % (cx + .5, cy + .5)
+           "@media (prefers-reduced-motion:reduce){.ring,.xv,.xh{animation:none}}") % (cx + .5, cy + .5)
     title = f'{l1} {l2}. {CONFIG["intro"]} ' + ". ".join(f"{k}: {v}" for k, v in CONFIG["facts"])
     return svg(W, H, title, body, css)
 
@@ -401,22 +422,23 @@ def card_ridge(data):
             v += step
         body += T(L - 10, base + 4, 0, 11, c["muted"], anchor="end")
         line = _smooth([(x, y(v)) for x, v in zip(xs, vals)], base)
-        body += f'<path d="{line} L{R} {base} L{L} {base} Z" fill="{c["text"]}" fill-opacity=".10"/>'
-        body += f'<path d="{line}" fill="none" stroke="{c["text"]}" stroke-width="1.75" stroke-linejoin="round"/>'
+        body += f'<path class="late" d="{line} L{R} {base} L{L} {base} Z" fill="{c["text"]}" fill-opacity=".10"/>'
+        body += f'<path class="pen" pathLength="1" d="{line}" fill="none" stroke="{c["text"]}" stroke-width="1.75" stroke-linejoin="round"/>'
         body += f'<line x1="{L}" y1="{base + .5}" x2="{R}" y2="{base + .5}" stroke="{c["frame"]}"/>'
+        body += '<g class="late">'
         for si in _summits(vals, pi):
             body += (f'<circle cx="{xs[si]:.1f}" cy="{y(vals[si]):.1f}" r="2.5" fill="{c["text"]}"/>'
                      + T(xs[si], y(vals[si]) - 9, vals[si], 11, c["text"], "M", anchor="middle"))
         px, py = xs[pi], y(vals[pi])
         body += (f'<line x1="{px:.1f}" y1="{top - 16}" x2="{px:.1f}" y2="{base}" stroke="{c["accent"]}"/>'
                  f'<line x1="{L}" y1="{py:.1f}" x2="{R}" y2="{py:.1f}" stroke="{c["accent"]}" stroke-dasharray="3 3"/>'
-                 + ring(px, py, c))
+                 + f'<g class="ring">{ring(px, py, c)}</g>')
         # readout, flipped to stay inside the panel
         rw = 168
         rx = px + 14 if px + 14 + rw < R else px - 14 - rw
         rows = [("Week of", fmt_date(wk[pi][0])), ("Plot", f"{vals[pi]} contributions")]
         tsvg, _ = table(rx, top - 12, rw, rows, c, label_w=64, size=12, pad=8, lead=16, accent_last=True)
-        body += tsvg
+        body += tsvg + "</g>"
         last_x, prev = -99.0, None
         first_change = next((i for i, (d0, _) in enumerate(wk) if d0[:7] != wk[0][0][:7]), 0)
         if xs[first_change] - L < 40: prev = wk[0][0][:7]
@@ -425,7 +447,14 @@ def card_ridge(data):
                 body += T(xs[i], base + 22, dt.date.fromisoformat(d0).strftime("%b"), 11, c["muted"])
                 last_x = xs[i]
             prev = d0[:7]
-        return svg(W, H, f"{sentence}. Busiest week: {fmt_date(wk[pi][0])}, {vals[pi]} contributions.", body)
+        # Starting states live only in the keyframes, so a renderer without animation shows the finished chart.
+        css = (".pen{stroke-dasharray:1;animation:draw 2.2s cubic-bezier(.55,0,.25,1) .2s both}"
+               "@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}"
+               ".late{animation:show .6s ease 2.3s both}@keyframes show{from{opacity:0}}"
+               ".ring{transform-origin:%.1fpx %.1fpx;animation:pulse 2.4s ease-out 2.6s 2}"
+               "@keyframes pulse{40%%{transform:scale(1.9);opacity:.4}100%%{transform:scale(1);opacity:1}}"
+               "@media (prefers-reduced-motion:reduce){.pen,.late,.ring{animation:none}}") % (px, py)
+        return svg(W, H, f"{sentence}. Busiest week: {fmt_date(wk[pi][0])}, {vals[pi]} contributions.", body, css)
     return make
 
 
@@ -442,30 +471,35 @@ def card_languages(data):
     rows = [(k, v / total) for k, v in top] + ([("Other", other / total)] if other / total >= .005 else [])
 
     def make(c):
-        H = 104
-        body = paper(W, H, c, grid=False)
         shades = lang_shades(c, len(rows))
+        # lay out the legend first, wrapping to a new row when an item would run off the edge
+        legend, lx, ly = "", 20.0, 72
+        for i, (k, share) in enumerate(rows):
+            col, op = shades[i]
+            pct = f"{share * 100:.1f}%"
+            kw = measure(k, 14, "M")
+            iw = 24 + kw + measure(pct, 14)
+            if lx > 20 and lx + iw > W - 20:
+                lx, ly = 20.0, ly + 26
+            legend += f'<rect x="{lx}" y="{ly - 10}" width="10" height="10" fill="{col}" fill-opacity="{op}"/>'
+            legend += T(lx + 18, ly, k, 14, c["text"], "M")
+            legend += T(lx + 24 + kw, ly, pct, 14, c["muted"])
+            lx += iw + 28
+        H = ly + 32
+        body = paper(W, H, c, grid=False)
         x, gap, bw = 20.0, 2, W - 40
         for i, (k, share) in enumerate(rows):
             w = share * (bw - gap * (len(rows) - 1))
             col, op = shades[i]
             body += f'<rect x="{x:.1f}" y="22" width="{max(w, 1):.1f}" height="16" fill="{col}" fill-opacity="{op}"/>'
             x += w + gap
-        lx = 20.0
-        for i, (k, share) in enumerate(rows):
-            col, op = shades[i]
-            pct = f"{share * 100:.1f}%"
-            body += f'<rect x="{lx}" y="62" width="10" height="10" fill="{col}" fill-opacity="{op}"/>'
-            body += T(lx + 18, 72, k, 14, c["text"], "M")
-            kw = measure(k, 14, "M")
-            body += T(lx + 24 + kw, 72, pct, 14, c["muted"])
-            lx += 24 + kw + measure(pct, 14) + 28
+        body += legend
         return svg(W, H, ", ".join(f"{k} {s * 100:.1f}%" for k, s in rows), body)
     return make, [k for k, _ in top]
 
 
-def card_project(p, color_idx):
-    cw, ch, pad = 412, 188, 20
+def card_project(p, color_idx, cw=412):
+    ch, pad = 188, 20
 
     def make(c):
         body = paper(cw, ch, c, uid="p")
@@ -509,19 +543,50 @@ def card_leetcode(lc):
 
 
 def card_stack(c):
+    label_w, pad, size, lead, row_h = 190, 16, 15, 36, 60
+    out, y, cells = "", 0, []
+    for label, items in CONFIG["stack"]:
+        chips, x, cy = [], label_w + pad, 0
+        for it in items:
+            iw = (34 if it in LOGOS else 0) + measure(it, size, "M")
+            if x > label_w + pad and x + iw > W - pad:
+                x, cy = label_w + pad, cy + lead
+            chips.append((it, x, cy)); x += iw + 26
+        h = row_h + cy
+        cells.append((label, chips, y, h)); y += h
+    out += f'<rect x=".5" y=".5" width="{W - 1}" height="{y - 1}" fill="{c["cell"]}" stroke="{c["frame"]}"/>'
+    out += f'<line x1="{label_w + .5}" y1="0" x2="{label_w + .5}" y2="{y}" stroke="{c["rule"]}"/>'
+    for i, (label, chips, ry, h) in enumerate(cells):
+        if i: out += f'<line x1="0" y1="{ry + .5}" x2="{W}" y2="{ry + .5}" stroke="{c["rule"]}"/>'
+        out += T(pad, ry + 35, label, 14, c["muted"])
+        for it, x, cy in chips:
+            mid = ry + 30 + cy
+            if it in LOGOS:
+                out += f'<rect x="{x:.1f}" y="{mid - 13:.1f}" width="26" height="26" rx="5" fill="{c["tile"]}" stroke="{c["rule"]}"/>'
+                out += logo(it, x + 5, mid - 8, 16)
+                x += 34
+            out += T(x, mid + 5, it, size, c["text"], "M")
     rows = [(label, ", ".join(items)) for label, items in CONFIG["stack"]]
-    tsvg, th = table(0, 0, W, rows, c, label_w=190, size=15, pad=16, lead=22)
-    return svg(W, th, "; ".join(f"{l}: {v}" for l, v in rows), tsvg)
+    return svg(W, y, "; ".join(f"{l}: {v}" for l, v in rows), out)
 
 
 def card_link(label, solid):
     def make(c):
-        w = math.ceil(measure(label, 15, "M") + 44)
+        tw = measure(label, 15, "M")
         if solid:
-            body = f'<rect width="{w}" height="44" rx="4" fill="{c["text"]}"/>' + T(22, 27.5, label, 15, c["paper"], "M")
+            w = math.ceil(tw + 70)
+            body = (f'<rect width="{w}" height="44" rx="4" fill="{c["text"]}"/>' + T(22, 27.5, label, 15, c["paper"], "M")
+                    + f'<path transform="translate({w - 38} 14) scale(.667)" d="M7 7h10v10M7 17L17 7" fill="none" '
+                      f'stroke="{c["paper"]}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>')
         else:
-            body = (f'<rect x=".5" y=".5" width="{w - 1}" height="43" rx="4" fill="{c["paper"]}" stroke="{c["frame"]}"/>'
-                    + T(22, 27.5, label, 15, c["text"], "M"))
+            mark = logo(label, 0, 0, 18)
+            x0 = 46 if mark else 22
+            w = math.ceil(tw + x0 + 22)
+            body = f'<rect x=".5" y=".5" width="{w - 1}" height="43" rx="4" fill="{c["paper"]}" stroke="{c["frame"]}"/>'
+            if mark:
+                body += (f'<rect x="16" y="11" width="22" height="22" rx="4" fill="{c["tile"]}"/>'
+                         + logo(label, 18, 13, 18))
+            body += T(x0, 27.5, label, 15, c["text"], "M")
         return svg(w, 44, label, body)
     return make
 
@@ -595,7 +660,7 @@ def main():
         write("languages", make_langs)
     for i, p in enumerate(data["pinned"]):
         idx = lang_order.index(p["language"]) if p.get("language") in lang_order else 5
-        write(f"project-{i + 1}", card_project(p, idx))
+        write(f"project-{i + 1}", card_project(p, idx, W if len(data["pinned"]) == 1 else 412))
     if data["leetcode"]:
         write("leetcode", card_leetcode(data["leetcode"]))
     have_leetcode = (ASSETS / "leetcode-light.svg").exists()
@@ -614,7 +679,8 @@ def main():
     if data["pinned"]:
         out += ["### Projects", "", "<p>"]
         for i, p in enumerate(data["pinned"]):
-            out.append(pic(f"project-{i + 1}", f'{p["name"]}: {p["description"]}', "49%", p["url"]))
+            alt = f'{p["name"]}: {p["description"]}' if p["description"] else p["name"]
+            out.append(pic(f"project-{i + 1}", alt, 840 if len(data["pinned"]) == 1 else "49%", p["url"]))
         out += ["</p>", ""]
     if have_leetcode:
         out += ["### Problem solving", "", pic("leetcode", "LeetCode problems solved by difficulty", 840, f'https://leetcode.com/u/{CONFIG["leetcode"]}'), ""]

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sanjiv Batajoo: a year of contributions</title>
 <meta name="description" content="Sanjiv Batajoo's GitHub contributions over the past year, plotted week by week.">
+<meta name="theme-color" content="#EDF2EA" id="theme-color">
 <style>
 @font-face { font-family: "AD"; src: url(data:font/woff2;base64,__FONT_D__) format("woff2"); }
 @font-face { font-family: "AB"; src: url(data:font/woff2;base64,__FONT_B__) format("woff2"); }
@@ -12,10 +13,12 @@
 :root, [data-theme="light"] {
   --paper: #EDF2EA; --cell: #FFFFFF; --minor: #DAE5D6; --major: #BFD3BA; --frame: #16201B; --rule: #C9D8C5;
   --text: #141F1A; --sub: #2C3A33; --muted: #66736B; --accent: #1747B3; --cross: #8FA78A;
+  color-scheme: light;
 }
 [data-theme="dark"] {
   --paper: #0B3254; --cell: #0E3A60; --minor: #13416A; --major: #1F5180; --frame: #C6D4E3; --rule: #2A5B86;
   --text: #EEF3FA; --sub: #C9D6E6; --muted: #8FA9C4; --accent: #E9C15D; --cross: #5F86AD;
+  color-scheme: dark;
 }
 * { box-sizing: border-box; }
 html { background: var(--paper); }
@@ -28,7 +31,9 @@ header.bar { display: flex; align-items: center; justify-content: space-between;
 nav { display: flex; align-items: center; gap: 24px; }
 nav a { color: var(--sub); text-decoration: none; }
 nav a:hover { color: var(--text); }
-.toggle { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid var(--rule); border-radius: 4px; background: transparent; color: var(--text); cursor: pointer; }
+.toggle { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid var(--rule); border-radius: 4px; background: transparent; color: var(--text); cursor: pointer; transition: border-color .15s ease, transform .1s ease; }
+.toggle:hover { border-color: var(--frame); }
+.toggle:active { transform: scale(.94); }
 .toggle svg { width: 16px; height: 16px; }
 a:focus-visible, .toggle:focus-visible, .plot:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
@@ -42,10 +47,15 @@ a:focus-visible, .toggle:focus-visible, .plot:focus-visible { outline: 2px solid
   background-size: 60px 60px, 60px 60px, 12px 12px, 12px 12px;
 }
 .intro { padding: 56px 56px 28px; }
-h1 { font: 400 clamp(40px, 7.4vw, 96px)/.98 "AD", "Arial Black", sans-serif; letter-spacing: -.02em; margin: 0 0 22px; }
+h1 { font: 400 clamp(40px, 7.4vw, 96px)/.98 "AD", "Arial Black", sans-serif; letter-spacing: -.02em; margin: 0 0 22px; text-wrap: balance; }
 .lede { font-size: 19px; max-width: 56ch; margin: 0; }
 
-.plot { position: relative; display: block; margin: 0 0 0; cursor: crosshair; touch-action: pan-y; }
+.plot { position: relative; display: block; margin: 0 0 0; cursor: crosshair; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
+/* The line plots itself once, like a pen, then the fill settles in under it. */
+.pen { stroke-dasharray: 1; animation: draw 2.2s cubic-bezier(.55, 0, .25, 1) .15s both; }
+.pen-area { animation: settle .6s ease 2.1s both; }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes settle { from { opacity: 0; } }
 .plot svg { display: block; width: 100%; height: auto; }
 .axis { opacity: .35; transition: opacity .2s ease; }
 .sheet.active .axis { opacity: 1; }
@@ -61,13 +71,14 @@ h1 { font: 400 clamp(40px, 7.4vw, 96px)/.98 "AD", "Arial Black", sans-serif; let
 .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; align-items: end; height: 30px; }
 .days i { display: block; background: var(--text); opacity: .75; min-height: 2px; }
 .days i.zero { opacity: .15; }
+.readout td { font-variant-numeric: tabular-nums; }
 .dl { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; color: var(--muted); font-size: 10px; text-align: center; margin-top: 2px; }
 
 .figures { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--frame); border-top: 0; background: var(--cell); }
 .figures div { padding: 16px 18px; }
 .figures div + div { border-left: 1px solid var(--rule); }
 .figures span { display: block; color: var(--muted); font-size: 13px; }
-.figures b { display: block; font: 400 30px/1.2 "AD", "Arial Black", sans-serif; margin-top: 6px; }
+.figures b { display: block; font: 400 30px/1.2 "AD", "Arial Black", sans-serif; margin-top: 6px; font-variant-numeric: tabular-nums; }
 .hint { color: var(--muted); font-size: 14px; margin: 14px 0 0; }
 footer { color: var(--muted); font-size: 14px; padding: 40px 0 56px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -80,7 +91,7 @@ footer { color: var(--muted); font-size: 14px; padding: 40px 0 56px; }
   .figures div:nth-child(n+3) { border-top: 1px solid var(--rule); }
   nav a.hide-sm { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
@@ -130,7 +141,10 @@ const icons = {
   dark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
   light: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
 };
-function setTheme(t) { root.dataset.theme = t; $("toggle").innerHTML = icons[t]; }
+function setTheme(t) {
+  root.dataset.theme = t; $("toggle").innerHTML = icons[t];
+  $("theme-color").content = getComputedStyle(root).getPropertyValue("--paper").trim();
+}
 let saved = null; try { saved = localStorage.getItem("theme"); } catch (e) {}
 setTheme(saved || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
 $("toggle").onclick = () => {
@@ -155,7 +169,7 @@ $("figures").innerHTML = [["Contributions", fmt(DATA.total)], ["Busiest week", f
 /* Chart */
 const svg = $("chart"), plot = $("plot"), sheet = $("sheet");
 const GRID = 12;
-let g = null, current = null;
+let g = null, current = null, drawn = false;
 
 function niceStep(max) {
   const raw = max / 3, mag = 10 ** Math.floor(Math.log10(raw || 1));
@@ -199,14 +213,15 @@ function draw() {
   const line = smooth(vals.map((v, i) => [x(i), y(v)]), base);
   svg.innerHTML =
     `<g class="axis">${axis}</g>` +
-    `<path d="${line} L${x(weeks.length - 1)} ${base} L${L} ${base} Z" fill="var(--text)" fill-opacity=".10"/>` +
-    `<path d="${line}" fill="none" stroke="var(--text)" stroke-width="2" stroke-linejoin="round"/>` +
+    `<path class="${drawn ? "" : "pen-area"}" d="${line} L${x(weeks.length - 1)} ${base} L${L} ${base} Z" fill="var(--text)" fill-opacity=".10"/>` +
+    `<path class="${drawn ? "" : "pen"}" pathLength="1" d="${line}" fill="none" stroke="var(--text)" stroke-width="2" stroke-linejoin="round"/>` +
     `<line x1="${L}" x2="${W - R}" y1="${base + .5}" y2="${base + .5}" stroke="var(--frame)"/>` + months +
     `<g class="cross"><line id="cv" y1="0" y2="${H}" stroke="var(--cross)"/><line id="ch" x1="0" x2="${W}" stroke="var(--cross)"/></g>` +
     `<g class="marker"><line id="mh" stroke="var(--accent)" stroke-dasharray="3 3"/>` +
     `<circle id="mr" r="7" fill="none" stroke="var(--accent)" stroke-width="1.5"/>` +
     `<text id="ml" font-size="12" text-anchor="end" fill="var(--accent)" style="font-family:AM,Arial"></text></g>`;
   svg.setAttribute("aria-label", $("lede").textContent);
+  if (!drawn) setTimeout(() => { drawn = true; }, 2800);
   show(current ?? peakI, current !== null);
 }
 
