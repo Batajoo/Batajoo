@@ -33,4 +33,4 @@
 | Nov 28 | Pushed to [Batajoo](https://github.com/Batajoo/Batajoo) |
 | Nov 12 | Pushed to [CSE-1106-Final-Project](https://github.com/Batajoo/CSE-1106-Final-Project) |
 
-<sub>Every card here is drawn by [a script in this repo](.github/profile/build.py) and refreshed daily. Last updated December 5, 2026.</sub>
+<sub>Every card here is drawn by [a script in this repo](.github/profile/build.py) and refreshed daily. Last updated December 6, 2026.</sub>
