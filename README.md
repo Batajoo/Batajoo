@@ -32,4 +32,4 @@
 |:---|:---|
 | Nov 28 | Pushed to [Batajoo](https://github.com/Batajoo/Batajoo) |
 
-<sub>Every card here is drawn by [a script in this repo](.github/profile/build.py) and refreshed daily. Last updated December 20, 2026.</sub>
+<sub>Every card here is drawn by [a script in this repo](.github/profile/build.py) and refreshed daily. Last updated December 21, 2026.</sub>
