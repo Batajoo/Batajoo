@@ -26,4 +26,4 @@
 
 <a href="https://leetcode.com/u/SanjivBatajo"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/leetcode-dark.svg"><img src="assets/leetcode-light.svg" width="840" alt="LeetCode problems solved by difficulty"></picture></a>
 
-<sub>Every card here is drawn by [a script in this repo](.github/profile/build.py) and refreshed daily. Last updated December 31, 2026.</sub>
+<sub>Every card here is drawn by [a script in this repo](.github/profile/build.py) and refreshed daily. Last updated January 1, 2027.</sub>
